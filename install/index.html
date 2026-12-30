@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Flash C5CAST</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+<style>body{font:16px/1.5 Segoe UI,system-ui,sans-serif;background:#eef1ec;color:#16211d;max-width:38rem;margin:2rem auto;padding:0 1rem}
+esp-web-install-button button{padding:.8rem 1.4rem;font:inherit;font-weight:700;border:0;border-radius:4px;background:#16211d;color:#fff;cursor:pointer}
+code{background:#dde3da;padding:.05rem .3rem;border-radius:3px}.w{border-left:4px solid #b5651d;padding:.2rem .8rem;background:#f6ece1}</style>
+<h1>Flash C5CAST</h1>
+<p>An amateur-radio DATV transmitter on the Waveshare <b>ESP32-C5-Zero</b>: live camera video from a Windows PC over USB, DVB-S2 on 13 cm and 6 cm.
+Based on the Photoluis / IZ7PDX beacon firmware (GPL-3.0).</p>
+<ol>
+<li>Use <b>Chrome or Edge</b> (they can talk to a USB port). Close the C5CAST host app and any serial monitor first.</li>
+<li>Connect the board by USB, press the button, and pick the board's port. If it is not listed, hold <b>BOOT</b> while plugging in.</li>
+<li>Leave "Erase device" ticked for a first install. It takes about a minute.</li>
+<li>When it says it is done, unplug and replug the board.</li>
+</ol>
+<esp-web-install-button manifest="manifest.json"><button slot="activate">Install C5CAST</button></esp-web-install-button>
+<p>Then install <code>pyserial</code> and ffmpeg (with libx265), run <code>python host/c5cast.py</code> and open
+<a href="http://127.0.0.1:8750">the control panel</a>.</p>
+<p class=w><b>Radio use.</b> You need an amateur licence. Run the first tests into a suitable load, use a band-pass filter, and check
+harmonics and spurious output before using an antenna. Stay inside your licence and the band plan.</p>

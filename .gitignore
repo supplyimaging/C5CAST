@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.orig
+*.ts
+.venv/
+/release/
+/build/
+firmware/build/
+firmware/build.log
+firmware/managed_components/
+firmware/dependencies.lock
+firmware/sdkconfig
+firmware/sdkconfig.old
+ffmpeg.exe
+ffmpeg/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,143 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,user-scalable=no">
+<title>C5CAST</title><link rel=icon type="image/png" href="/icon.png">
+<!-- C5CAST touch panel for the Raspberry Pi 7-inch screen (800 x 480). GPL-3.0. Uses the same /api calls as the desktop panel. -->
+<style>
+:root{--bg:#101614;--pane:#1b2421;--key:#2b3833;--line:#40514a;--ink:#eef4f0;--dim:#a3b3ab;--sel:#2f7d5b;--tx:#c62f22;--warn:#f0b04a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:18px/1.25 system-ui,"DejaVu Sans",sans-serif;user-select:none;touch-action:manipulation}
+#app{width:800px;height:480px;margin:auto;position:relative;display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--key);border:1px solid var(--line);border-radius:6px;min-height:52px;padding:0 10px}
+button:active{filter:brightness(1.35)}button:disabled{opacity:.4}button.on{background:var(--sel);border-color:#6fc49d}
+button:focus-visible{outline:3px solid var(--warn);outline-offset:-3px}
+header{display:flex;height:56px;background:var(--pane);align-items:stretch;flex:none}
+header b{padding:0 16px;align-self:center;font-size:20px}
+header button{border:0;border-radius:0;background:none;min-width:130px;color:var(--dim)}
+header button.on{background:var(--bg);color:var(--ink);box-shadow:inset 0 4px var(--sel)}
+#air{margin-left:auto;align-self:center;padding:5px 14px;border-radius:4px;background:var(--key);color:var(--dim);font-weight:700}
+#air.on{background:var(--tx);color:#fff}#quit{min-width:64px;font-size:24px;margin-left:8px}
+main{flex:1;min-height:0;padding:10px}
+#tx{display:grid;grid-template-columns:400px 1fr;gap:12px;height:100%}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+#pic{height:225px;background:#000;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--dim);overflow:hidden;text-align:center}
+#pic img{width:100%;height:100%;object-fit:contain}
+#msg{flex:1;min-height:0;overflow:hidden;background:var(--pane);border-radius:6px;padding:8px 12px;font-size:16px;overflow-wrap:anywhere}
+#msg small{display:block;color:var(--dim);font-size:15px;margin-bottom:2px}
+.seg{display:flex;gap:6px}.seg button{flex:1;min-width:0}
+#freq{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;min-height:62px}
+#freq.out{border:2px solid var(--warn)}#freq.out small{color:var(--warn)}
+#freq small{font-size:16px;color:var(--dim);font-weight:400}
+.lab{font-size:15px;color:var(--dim);margin-bottom:-4px}
+#lv{flex:1.2;font-size:26px;font-weight:700;align-self:center;text-align:center}
+#go{margin-top:auto;min-height:72px;font-size:26px;background:var(--sel)}#go.stop{background:var(--tx)}
+#cfg{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;align-content:start}
+.pick{width:100%;text-align:left;display:block;min-height:64px;overflow:hidden}
+.pick small{display:block;color:var(--dim);font-weight:400;font-size:15px}.pick span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wide{grid-column:1/-1}
+#ov{position:absolute;inset:0;background:var(--bg);padding:12px;display:flex;flex-direction:column;gap:8px}
+#ov h2{margin:0;font-size:19px;min-height:24px}#val{background:#000;border-radius:6px;font-size:32px;font-weight:700;padding:8px 14px;min-height:58px}
+#keys{flex:1;display:grid;gap:7px;min-height:0}#list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;touch-action:pan-y}
+#list button{min-height:60px;flex:none;text-align:left}#bad{color:var(--warn);font-size:16px;min-height:20px}
+#log{flex:1;overflow:auto;margin:0;background:#000;border-radius:6px;padding:10px;font-size:14px;white-space:pre-wrap;touch-action:pan-y}
+</style>
+<div id=app>
+<header><b>C5CAST</b><button id=tCfg>CONFIG</button><button id=tTx class=on>TX</button><span id=air>OFF AIR</span><button id=quit aria-label="Close C5CAST">✕</button></header>
+<main>
+<section id=tx>
+ <div class=col><div id=pic><img id=pv alt="" hidden><span id=pvmsg>No picture yet</span></div><div id=msg><small id=who></small><span id=st>Connecting…</span></div></div>
+ <div class=col>
+  <div class=seg id=band></div>
+  <button id=freq></button>
+  <div class=lab>Symbol rate (kS)</div><div class=seg id=sr></div>
+  <div class=lab>Output level (0 to 100)</div>
+  <div class=seg><button data-l=-10>−10</button><button data-l=-1>−1</button><span id=lv>0</span><button data-l=1>+1</button><button data-l=10>+10</button></div>
+  <button id=go disabled>START</button>
+ </div>
+</section>
+<section id=cfg hidden>
+ <button class=pick id=call></button><button class=pick id=pvon></button>
+ <button class=pick id=cam></button><button class=pick id=mic></button>
+ <div class=wide><div class=lab style="margin:0 0 6px">Aerial output</div><div class=seg id=ant></div></div>
+ <button class="pick wide" id=flash><small>C5 board</small><span>Flash firmware…</span></button>
+</section>
+</main>
+<div id=ov hidden></div>
+</div>
+<script>
+const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const LIM=__TUNE__,UK=__UK__;      // MHz, filled in by c5cast.py
+let C={call:'',band:'13',f:{13:'2395',6:'5762.5'},sr:'250',ant:'',cam:'@bars',mic:'',pv:true};
+try{const o=JSON.parse(localStorage.c5touch||'{}');C={...C,...o,f:{...C.f,...o.f}}}catch(e){}
+let oob='';                       // the frequency and rate the user has allowed outside the UK bands; never remembered
+let level=0;                       // never remembered: every session starts at 0
+let on=false,busy=false,link=false,flashing=false,pvLive=false,dev={video:[],audio:[]},tried=0,closed=false;
+const save=()=>{try{localStorage.c5touch=JSON.stringify(C)}catch(e){}};
+const post=(u,b={})=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>r.json());
+const pair=v=>Array.isArray(v)?[v[1],v[0]]:[v,v];           // the Pi lists [label, device], Windows plain names
+const name=(v,l)=>{const p=l.map(pair).find(x=>x[0]==v);C.names={...C.names,[v]:p?p[1]:''}};
+const camName=v=>v=='@bars'?'Test card: colour bars':v=='@moving'?'Test card: moving pattern':C.names?.[v]||v||'None';
+function seg(id,items,key,cb){$(id).replaceChildren(...items.map(([v,t])=>{const b=el('button',{textContent:t,onclick(){C[key]=v;save();cb&&cb();draw()}});b.dataset.v=v;return b}))}
+seg('band',[['13','13 cm'],['6','6 cm']],'band',()=>level=0);   // new band: level back to 0
+seg('sr',[['125','125'],['250','250'],['333','333']],'sr',preview);
+seg('ant',[['','As set on board'],['1','IPEX connector'],['0','Onboard ceramic']],'ant');
+const pick=(id,a,b)=>$(id).replaceChildren(el('small',{textContent:a}),el('span',{textContent:b}));
+const outside=()=>{const f=+C.f[C.band],h=C.sr*0.000675;return !UK.some(([a,b])=>f-h>=a&&f+h<=b)};      // h: half the width of the signal
+const key=()=>C.f[C.band]+'/'+C.sr;
+function draw(){
+ const lock=on||busy;
+ for(const k of['band','sr','ant'])for(const b of $(k).children){b.classList.toggle('on',b.dataset.v===C[k]);b.disabled=lock}
+ $('freq').replaceChildren((+C.f[C.band]).toFixed(3)+' ',el('small',{textContent:outside()?'MHz, outside UK bands':'MHz'}));$('freq').classList.toggle('out',outside());$('freq').disabled=lock;
+ $('lv').textContent=level;document.querySelectorAll('[data-l]').forEach(b=>b.disabled=lock);
+ pick('call','Callsign',C.call||'Tap to enter');pick('pvon','Preview',C.pv?'On':'Off');pick('cam','Camera',camName(C.cam));pick('mic','Microphone',C.mic?camName(C.mic):'Silence');
+ for(const k of['call','cam','mic','pvon'])$(k).disabled=lock;$('flash').disabled=lock;
+ $('who').textContent=(C.call||'No callsign set')+' · '+camName(C.cam);
+ $('air').textContent=!link?'NO LINK':on?'ON AIR':busy?'WAIT':'OFF AIR';$('air').className=on?'on':'';
+ $('go').textContent=on?'STOP':busy?'PLEASE WAIT':!C.call?'SET CALLSIGN':!level?'RAISE LEVEL TO START':'START';
+ $('go').className=on?'stop':'';$('go').disabled=!link||busy||flashing||(!on&&(!C.call||!level||!C.cam));
+}
+function tab(c){$('cfg').hidden=!c;$('tx').hidden=c;$('tCfg').classList.toggle('on',c);$('tTx').classList.toggle('on',!c)}
+$('tCfg').onclick=()=>tab(true);$('tTx').onclick=()=>tab(false);
+document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=Math.max(0,Math.min(100,level+ +b.dataset.l));draw()});
+function preview(){if(on||busy||flashing||!C.pv||!C.cam)return;tried=Date.now();post('/api/preview',{cam:C.cam,call:C.call,sr:C.sr}).catch(()=>{})}
+$('pvon').onclick=()=>{C.pv=!C.pv;save();if(C.pv)preview();else post('/api/preview/stop').catch(()=>{});draw()};
+$('go').onclick=()=>{if(!on&&outside()&&oob!=key())return choose(`${C.f[C.band]} MHz at ${C.sr} kS is outside the UK amateur bands. Dummy load connected, or covered by your licence?`,[[1,'Yes, transmit']],()=>{oob=key();setTimeout(go)});go()};
+const go=async()=>{const u=on?'/api/stop':'/api/start',b=on?{}:{pv:C.pv,call:C.call,band:C.band,freq:C.f[C.band],oob:oob==key(),sr:C.sr,level:String(level),ant:C.ant,cam:C.cam,mic:C.mic};
+ busy=true;draw();try{await post(u,b)}catch(e){}poll()};
+// ---- overlays: keypad, list, flash ----
+const shut=()=>{$('ov').hidden=true;$('ov').replaceChildren()};
+const show=(...k)=>{$('ov').replaceChildren(...k);$('ov').hidden=false};
+function keypad(title,val,rows,ok){
+ let v=val,fresh=true;const out=el('div',{id:'val',textContent:v}),bad=el('div',{id:'bad'}),keys=el('div',{id:'keys'});
+ const put=()=>{out.textContent=v||' ';bad.textContent=''};
+ for(const r of rows){const d=el('div',{className:'seg'});for(const k of r)d.append(el('button',{textContent:k,style:'height:100%',onclick(){
+  if(k=='⌫')v=v.slice(0,-1);else if(v.length<15||fresh)v=(fresh?'':v)+k;fresh=false;put()}}));keys.append(d)}
+ show(el('h2',{textContent:title}),out,bad,keys,el('div',{className:'seg'},el('button',{textContent:'Cancel',onclick:shut}),
+  el('button',{textContent:'Clear',onclick(){v='';fresh=false;put()}}),el('button',{textContent:'OK',className:'on',onclick(){const e=ok(v);if(e)bad.textContent=e;else{save();shut();draw()}}})));
+}
+$('freq').onclick=()=>{const[a,b]=LIM[C.band];keypad(`Frequency in MHz, ${a} to ${b}. UK bands: ${UK.filter(u=>u[0]>=a&&u[1]<=b).map(u=>u.join('–')).join(', ')}`,C.f[C.band],['123','456','789','.0⌫'],v=>{
+ if(!/^\d+(\.\d{1,3})?$/.test(v)||+v<a||+v>b)return `Enter ${a} to ${b} MHz, with up to 3 decimals.`;C.f[C.band]=v})};
+$('call').onclick=()=>keypad('Callsign',C.call,['1234567890','QWERTYUIOP','ASDFGHJKL/','ZXCVBNM⌫'],v=>{if(!/[A-Z]/.test(v)||!/\d/.test(v))return 'Enter your callsign, for example G1ABC or G1ABC/P.';C.call=v;setTimeout(preview)});
+function choose(title,items,cb){const l=el('div',{id:'list'},...items.map(([v,t])=>el('button',{textContent:t,onclick(){cb(v);save();shut();draw()}})));
+ show(el('h2',{textContent:title}),l,el('button',{textContent:'Cancel',onclick:shut}))}
+async function devices(){try{dev=await(await fetch('/api/devices')).json()}catch(e){}}
+$('cam').onclick=async()=>{await devices();choose(dev.error||'Camera',[['@bars',camName('@bars')],['@moving',camName('@moving')],...dev.video.map(pair)],v=>{C.cam=v;name(v,dev.video);preview()})};
+$('mic').onclick=async()=>{await devices();choose(dev.error||'Microphone',[['','Silence'],...dev.audio.map(pair)],v=>{C.mic=v;name(v,dev.audio)})};
+let logEl=null;
+$('flash').onclick=()=>{let erase=false;logEl=el('pre',{id:'log',textContent:'This writes the C5CAST firmware that came with this panel to the C5 board.\nPlug the board into a USB port of this Pi first.\n\nFirst install on this board: set "Erase first" to Yes. It also clears the settings saved on the board.'});
+ const er=el('button',{textContent:'Erase first: No',onclick(){erase=!erase;er.textContent='Erase first: '+(erase?'Yes':'No');er.classList.toggle('on',erase)}});
+ const go=el('button',{id:'flgo',textContent:'Flash now',className:'on',async onclick(){flashing=true;logEl.textContent='Starting…';lockFlash();try{const r=await post('/api/flash',{erase});if(r.error){flashing=false;logEl.textContent=r.error}}catch(e){flashing=false;logEl.textContent='No answer from the panel program.'}lockFlash()}});
+ show(el('h2',{textContent:'Flash the C5 board'}),logEl,el('div',{className:'seg'},el('button',{textContent:'Close',onclick(){logEl=null;shut()}}),er,go))};
+const lockFlash=()=>$('ov').querySelectorAll('button').forEach(b=>b.disabled=flashing);
+$('quit').onclick=()=>choose(on?'Stop transmitting and close C5CAST?':'Close C5CAST?',[[1,'Yes, close']],()=>setTimeout(async()=>{closed=true;show(el('h2',{textContent:'Closing C5CAST. If it was on air, the board needs a few seconds to finish.'}));
+ try{const r=await post('/api/quit');if(r.error){closed=false;shut();$('st').textContent=r.error;return}}catch(e){}window.close()}));
+// ---- polling ----
+async function poll(){if(closed)return;try{const s=await(await fetch('/api/status')).json();link=true;on=s.run;busy=s.busy;pvLive=s.pv;
+  const was=flashing;flashing=s.fl.run;if(logEl&&s.fl.log&&(flashing||was)){logEl.textContent=s.fl.log;logEl.scrollTop=1e9}if(logEl&&was!=flashing)lockFlash();
+  $('st').textContent=s.msg+(on?` (${s.sent/1024|0} KiB sent)`:'');
+  if(!on&&!busy&&!pvLive&&Date.now()-tried>6000)preview();
+ }catch(e){link=false;$('st').textContent='No answer from the C5CAST program on this Pi.'}draw()}
+setInterval(poll,1000);
+let loading=false;setInterval(()=>{if(loading||!link)return;if(!C.pv||!(pvLive||on)){$('pv').hidden=true;$('pvmsg').hidden=false;$('pvmsg').textContent=C.pv?'No picture yet':'Preview off';return}
+ loading=true;const t=new Image();t.onload=()=>{$('pv').src=t.src;$('pv').hidden=false;$('pvmsg').hidden=true;loading=false};t.onerror=()=>{loading=false};t.src='/api/frame.jpg?'+Date.now()},400);
+const fit=()=>{$('app').style.zoom=Math.min(innerWidth/800,innerHeight/480)||1};addEventListener('resize',fit);fit();   // larger screens: same layout, scaled up
+draw();poll();
+</script></html>
